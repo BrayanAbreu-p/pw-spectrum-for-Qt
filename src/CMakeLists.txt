@@ -15,3 +15,25 @@ set_target_properties(pwspectrum PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR})
+
+include(CMakePackageConfigHelpers)
+
+install(TARGETS pwspectrum
+    EXPORT PwSpectrumTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/include/pwspectrum DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+set_target_properties(pwspectrum PROPERTIES EXPORT_NAME PwSpectrum)
+
+set(PW_SPECTRUM_CMAKE_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/PwSpectrum)
+install(EXPORT PwSpectrumTargets NAMESPACE PwSpectrum:: DESTINATION ${PW_SPECTRUM_CMAKE_DIR})
+configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/PwSpectrumConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/PwSpectrumConfig.cmake
+    INSTALL_DESTINATION ${PW_SPECTRUM_CMAKE_DIR})
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/PwSpectrumConfigVersion.cmake
+    COMPATIBILITY SameMinorVersion)
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/PwSpectrumConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/PwSpectrumConfigVersion.cmake
+    DESTINATION ${PW_SPECTRUM_CMAKE_DIR})
