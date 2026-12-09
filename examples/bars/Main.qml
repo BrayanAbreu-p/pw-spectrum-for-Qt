@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import QtQuick.Window
 import PwSpectrum
 
@@ -6,7 +7,7 @@ Window {
     id: window
 
     width: 720
-    height: 360
+    height: 420
     visible: true
     color: "#0f1117"
     title: "pw-spectrum for Qt"
@@ -26,7 +27,7 @@ Window {
             left: parent.left
             right: parent.right
             top: parent.top
-            bottom: meters.top
+            bottom: wave.top
             margins: 24
         }
         spacing: 4
@@ -49,6 +50,33 @@ Window {
         }
     }
 
+    Shape {
+        id: wave
+
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: meters.top
+            leftMargin: 24
+            rightMargin: 24
+            bottomMargin: 16
+        }
+        height: 60
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: "#a5b4fc"
+            strokeWidth: 1.5
+            fillColor: "transparent"
+
+            PathPolyline {
+                path: spectrum.waveform.map((value, index) => Qt.point(
+                    index * wave.width / Math.max(1, spectrum.waveform.length - 1),
+                    wave.height / 2 - value * wave.height / 2))
+            }
+        }
+    }
+
     Row {
         id: meters
 
@@ -63,23 +91,24 @@ Window {
 
         Repeater {
             model: [
-                { name: "Level", value: spectrum.level },
-                { name: "Bass", value: spectrum.bass },
-                { name: "Mid", value: spectrum.mid },
-                { name: "Treble", value: spectrum.treble }
+                { name: "Left", value: spectrum.leftLevel, peak: spectrum.leftPeak },
+                { name: "Right", value: spectrum.rightLevel, peak: spectrum.rightPeak },
+                { name: "Bass", value: spectrum.bass, peak: -1 },
+                { name: "Mid", value: spectrum.mid, peak: -1 },
+                { name: "Treble", value: spectrum.treble, peak: -1 }
             ]
 
             Item {
                 required property var modelData
 
-                width: (meters.width - meters.spacing * 3) / 4
+                width: (meters.width - meters.spacing * 4) / 5
                 height: meters.height
 
                 Text {
                     id: label
 
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 52
+                    width: 48
                     text: parent.modelData.name
                     color: "#94a3b8"
                     font.pixelSize: 13
@@ -100,6 +129,15 @@ Window {
                         height: parent.height
                         radius: parent.radius
                         color: "#7dd3fc"
+                    }
+
+                    Rectangle {
+                        visible: parent.parent.modelData.peak > 0
+                        x: Math.min(parent.width - width, parent.width * parent.parent.modelData.peak)
+                        width: 2
+                        height: parent.height + 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: "#f472b6"
                     }
                 }
             }
