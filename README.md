@@ -3,7 +3,8 @@
 Real-time audio spectrum from [PipeWire](https://pipewire.org), ready to use from QML or C++.
 
 Drop an `AudioSpectrum` into your QML scene, set `active: true`, and bind your visuals to
-`bands`, `level`, `bass`, `mid`, `treble`, the stereo meters or the waveform. Useful for music visualizers, animated wallpapers,
+`bands`, `level`, `bass`, `mid`, `treble`, the stereo meters or the waveform, or react to
+`onBeat`. Useful for music visualizers, animated wallpapers,
 Plasma widgets, status bars and anything else that should move with the sound.
 
 ![Spectrum bars example](docs/bars.png)
@@ -15,6 +16,7 @@ Plasma widgets, status bars and anything else that should move with the sound.
 - Automatic gain, so quiet music still fills the bars, with optional fixed scaling.
 - Smooth attack and release, plus ready-made `bass`, `mid`, `treble` and overall `level` values.
 - Left and right meters with peak hold, and a waveform of the latest audio ready to draw.
+- Beat detection with a `beat` signal, and a tempo estimate in BPM.
 - Small C++ core with no Qt dependency, and a QML module on top.
 - Audio is processed in memory only: nothing is recorded or stored.
 
@@ -110,8 +112,28 @@ If the module is not installed in one of Qt's import paths, add its folder with
 | `leftPeak`, `rightPeak` | real, read-only | | Recent peak of each channel; holds for a second, then falls |
 | `waveformPoints` | int | `256` | Number of points in `waveform` (2 to 2048) |
 | `waveform` | list&lt;real&gt;, read-only | | The last ~40 ms of audio, from -1 to 1, mixed to mono |
+| `beatSensitivity` | real | `1.5` | How far above the recent average a hit must be to count as a beat; lower finds more beats |
+| `bpm` | real, read-only | | Estimated tempo between 60 and 200 BPM, or 0 while unknown |
+| `tempoConfidence` | real, read-only | | How regular the rhythm is, from 0 to 1 |
 
-All values update together and emit `spectrumChanged()`.
+| Signal | Meaning |
+| --- | --- |
+| `spectrumChanged()` | New values are ready, once per `interval` |
+| `beat(real strength)` | A beat was heard; `strength` goes from 0 to 1 |
+| `tempoChanged()` | `bpm` or `tempoConfidence` changed |
+
+Spectrum, meter and waveform values update together.
+
+```qml
+AudioSpectrum {
+    active: true
+    onBeat: (strength) => logo.scale = 1 + 0.2 * strength
+}
+```
+
+Beats come from sudden rises in the low frequencies, so kicks and bass hits count the most.
+The tempo needs a few seconds of steady rhythm before it appears. When half and double the
+tempo fit equally well, the faster one wins, so a drum and bass track reads as 174 rather than 87.
 
 With many bands, use a bigger `windowSize`: low bands are narrow, and a small FFT cannot tell
 them apart. 1024 works well for 16 bands and 4096 for 32 or more.
@@ -129,31 +151,38 @@ target_link_libraries(my_app PRIVATE PwSpectrum::PwSpectrum)
 #include <pwspectrum/Analyzer.h>
 #include <pwspectrum/PipeWireCapture.h>
 
+#include <pwspectrum/BeatDetector.h>
 #include <pwspectrum/LevelMeter.h>
 
 pwspectrum::Analyzer analyzer;
 pwspectrum::LevelMeter meter;
+pwspectrum::BeatDetector beats;
 pwspectrum::PipeWireCapture capture(
     [&](std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate) {
         analyzer.addInterleaved(frames, channels, sampleRate);
         meter.addInterleaved(frames, channels);
+        beats.addInterleaved(frames, channels, sampleRate);
     });
 capture.start();
 
 pwspectrum::Spectrum spectrum = analyzer.analyze();
 pwspectrum::MeterReading levels = meter.read(secondsSinceLastRead);
+pwspectrum::BeatReading rhythm = beats.update();
 ```
 
 The capture callback receives interleaved float frames exactly as PipeWire delivers them, and
 runs on PipeWire's real-time thread. The `add...()` methods and `Analyzer::setSampleRate()` are
-safe to call from there. Call `analyze()`, `read()`, `setSettings()` and `clear()` from a single
+safe to call from there. Call `analyze()`, `read()`, `update()`, `setSettings()` and `clear()` from a single
 thread of your own, for example a timer on the GUI thread.
 
 ## How it works
 
 PipeWire delivers 32-bit float audio. For the spectrum it is mixed down to mono and stored in a
 ring buffer. The level meter keeps the left and right channels apart and measures RMS loudness
-and peaks in decibels.
+and peaks in decibels. The beat detector measures how much the low frequencies rise from one
+short window to the next (spectral flux), marks a beat when that rise stands out from the last
+second and a half, and estimates the tempo from how those rises repeat over the last six seconds
+(autocorrelation).
 Each update applies a Hann window and an FFT, groups the bins into logarithmic bands,
 converts each band to decibels with a gentle tilt toward high frequencies, scales to 0 to 1
 and smooths the result over time.

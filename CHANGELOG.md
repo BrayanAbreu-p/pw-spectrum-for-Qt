@@ -12,8 +12,12 @@ All notable changes to this project are listed here. The format follows
   latest audio.
 - `AudioSpectrum` properties `leftLevel`, `rightLevel`, `leftPeak`, `rightPeak`, `waveform`
   and `waveformPoints`.
+- `BeatDetector`: beats from spectral flux in the low frequencies, and tempo from 60 to
+  200 BPM.
+- `AudioSpectrum` signal `beat(strength)` and properties `bpm`, `tempoConfidence` and
+  `beatSensitivity`.
 - `Analyzer::addInterleaved()` to feed multichannel frames directly.
-- The bars example now shows the waveform and the stereo meters.
+- The bars example now shows the waveform, the stereo meters, the tempo and a beat pulse.
 
 ### Changed
 
