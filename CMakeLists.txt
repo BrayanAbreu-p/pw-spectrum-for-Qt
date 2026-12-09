@@ -16,6 +16,9 @@ option(PW_SPECTRUM_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 
 include(GNUInstallDirs)
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3>=0.3.64)
+
 set(PW_SPECTRUM_WARNINGS -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 
 add_subdirectory(src)
