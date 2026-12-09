@@ -10,3 +10,4 @@ function(pw_spectrum_add_test name)
 endfunction()
 
 pw_spectrum_add_test(tst_analyzersettings PwSpectrum::PwSpectrum)
+pw_spectrum_add_test(tst_analyzer PwSpectrum::PwSpectrum)
