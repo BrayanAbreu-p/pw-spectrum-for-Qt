@@ -11,3 +11,10 @@ endfunction()
 
 pw_spectrum_add_test(tst_analyzersettings PwSpectrum::PwSpectrum)
 pw_spectrum_add_test(tst_analyzer PwSpectrum::PwSpectrum)
+
+if(PW_SPECTRUM_BUILD_QML)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Qml)
+    pw_spectrum_add_test(tst_qmlaudiospectrum Qt6::Qml)
+    target_compile_definitions(tst_qmlaudiospectrum PRIVATE PW_SPECTRUM_QML_DIR="${QT_QML_OUTPUT_DIRECTORY}")
+    add_dependencies(tst_qmlaudiospectrum pwspectrum_qmlplugin)
+endif()
