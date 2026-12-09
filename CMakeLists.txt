@@ -19,3 +19,8 @@ include(GNUInstallDirs)
 set(PW_SPECTRUM_WARNINGS -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 
 add_subdirectory(src)
+
+if(PW_SPECTRUM_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
