@@ -170,6 +170,42 @@ private slots:
         QCOMPARE(spectrum.bass, 0.0);
     }
 
+    void interleavedStereoMatchesMono()
+    {
+        constexpr double sampleRate = 48000.0;
+        Analyzer mono({}, sampleRate);
+        Analyzer stereo({}, sampleRate);
+        std::vector<float> monoSamples(1024);
+        std::vector<float> stereoFrames(monoSamples.size() * 2);
+        Spectrum fromMono;
+        Spectrum fromStereo;
+        for (int round = 0; round < 12; ++round) {
+            for (std::size_t index = 0; index < monoSamples.size(); ++index) {
+                const double time = static_cast<double>(static_cast<std::size_t>(round) * monoSamples.size() + index) / sampleRate;
+                const auto sample = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 80.0 * time));
+                monoSamples[index] = sample;
+                stereoFrames[index * 2] = sample;
+                stereoFrames[index * 2 + 1] = sample;
+            }
+            mono.addSamples(monoSamples, sampleRate);
+            stereo.addInterleaved(stereoFrames, 2, sampleRate);
+            fromMono = mono.analyze();
+            fromStereo = stereo.analyze();
+        }
+        QCOMPARE(fromStereo.bands.size(), fromMono.bands.size());
+        for (std::size_t band = 0; band < fromMono.bands.size(); ++band)
+            QVERIFY(std::abs(fromStereo.bands[band] - fromMono.bands[band]) < 1e-6);
+        QVERIFY(std::abs(fromStereo.level - fromMono.level) < 1e-6);
+    }
+
+    void interleavedIgnoresZeroChannels()
+    {
+        Analyzer analyzer;
+        const float frames[] = {0.5f, 0.5f};
+        analyzer.addInterleaved(frames, 0, 48000.0);
+        QCOMPARE(analyzer.analyze().level, 0.0);
+    }
+
     void ignoresInvalidSamples()
     {
         Analyzer analyzer;

@@ -63,6 +63,27 @@ void Analyzer::addSamples(std::span<const float> mono, double sampleRate)
     writeSamples(mono);
 }
 
+void Analyzer::addInterleaved(std::span<const float> frames, std::uint32_t channels, double sampleRate)
+{
+    if (channels == 0)
+        return;
+    std::lock_guard lock(m_mutex);
+    if (sampleRate > 0.0 && std::isfinite(sampleRate))
+        m_sampleRate = sampleRate;
+
+    const std::size_t size = m_ring.size();
+    const std::size_t frameCount = frames.size() / channels;
+    for (std::size_t frame = 0; frame < frameCount; ++frame) {
+        float sum = 0.0f;
+        for (std::uint32_t channel = 0; channel < channels; ++channel) {
+            const float sample = frames[frame * channels + channel];
+            sum += std::isfinite(sample) ? std::clamp(sample, -1.0f, 1.0f) : 0.0f;
+        }
+        m_ring[m_writeIndex] = sum / static_cast<float>(channels);
+        m_writeIndex = (m_writeIndex + 1) % size;
+    }
+}
+
 void Analyzer::clear()
 {
     std::lock_guard lock(m_mutex);

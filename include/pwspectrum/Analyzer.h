@@ -4,6 +4,7 @@
 #include "pwspectrum/Spectrum.h"
 
 #include <complex>
+#include <cstdint>
 #include <mutex>
 #include <span>
 #include <vector>
@@ -28,6 +29,7 @@ public:
 
     void addSamples(std::span<const float> mono);
     void addSamples(std::span<const float> mono, double sampleRate);
+    void addInterleaved(std::span<const float> frames, std::uint32_t channels, double sampleRate);
     void clear();
 
     Spectrum analyze();
