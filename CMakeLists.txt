@@ -34,3 +34,7 @@ if(PW_SPECTRUM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+if(PW_SPECTRUM_BUILD_EXAMPLES AND PW_SPECTRUM_BUILD_QML)
+    add_subdirectory(examples)
+endif()
