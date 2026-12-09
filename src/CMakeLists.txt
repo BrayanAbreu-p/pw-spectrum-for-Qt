@@ -2,6 +2,7 @@ add_library(pwspectrum
     ../include/pwspectrum/Analyzer.h Analyzer.cpp
     ../include/pwspectrum/AnalyzerSettings.h AnalyzerSettings.cpp
     ../include/pwspectrum/CaptureOptions.h
+    Fft.h Fft.cpp
     ../include/pwspectrum/LevelMeter.h LevelMeter.cpp
     ../include/pwspectrum/MeterReading.h
     ../include/pwspectrum/MeterSettings.h MeterSettings.cpp

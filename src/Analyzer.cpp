@@ -1,5 +1,7 @@
 #include "pwspectrum/Analyzer.h"
 
+#include "Fft.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -108,7 +110,7 @@ Spectrum Analyzer::analyze()
         }
     }
 
-    transform(m_values);
+    detail::fft(m_values);
 
     const auto windowSize = static_cast<double>(m_values.size());
     const double binWidth = sampleRate / windowSize;
@@ -163,9 +165,7 @@ void Analyzer::resetState()
     const auto size = static_cast<std::size_t>(m_settings.windowSize);
     m_ring.assign(size, 0.0f);
     m_writeIndex = 0;
-    m_window.resize(size);
-    for (std::size_t index = 0; index < size; ++index)
-        m_window[index] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(index) / static_cast<double>(size - 1));
+    m_window = detail::hannWindow(size);
     m_values.assign(size, {});
     m_smoothedBands.assign(static_cast<std::size_t>(m_settings.bandCount), 0.0);
     m_smoothedLevel = 0.0;
@@ -199,34 +199,6 @@ double Analyzer::normalize(double magnitude, double tiltDecibels, double floorDe
         return 0.0;
     const double decibels = 20.0 * std::log10(magnitude) + tiltDecibels;
     return std::clamp((decibels - floorDecibels) / -floorDecibels, 0.0, 1.0);
-}
-
-void Analyzer::transform(std::vector<std::complex<double>> &values)
-{
-    const std::size_t count = values.size();
-    for (std::size_t index = 1, reversed = 0; index < count; ++index) {
-        std::size_t bit = count >> 1;
-        for (; reversed & bit; bit >>= 1)
-            reversed ^= bit;
-        reversed ^= bit;
-        if (index < reversed)
-            std::swap(values[index], values[reversed]);
-    }
-
-    for (std::size_t length = 2; length <= count; length <<= 1) {
-        const double angle = -2.0 * std::numbers::pi / static_cast<double>(length);
-        const std::complex<double> step(std::cos(angle), std::sin(angle));
-        for (std::size_t start = 0; start < count; start += length) {
-            std::complex<double> twiddle(1.0, 0.0);
-            for (std::size_t offset = 0; offset < length / 2; ++offset) {
-                const std::complex<double> even = values[start + offset];
-                const std::complex<double> odd = values[start + offset + length / 2] * twiddle;
-                values[start + offset] = even + odd;
-                values[start + offset + length / 2] = even - odd;
-                twiddle *= step;
-            }
-        }
-    }
 }
 
 }

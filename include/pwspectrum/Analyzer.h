@@ -45,7 +45,6 @@ private:
     void writeSamples(std::span<const float> mono);
     static std::vector<Band> bandEdges(const AnalyzerSettings &settings);
     static double normalize(double magnitude, double tiltDecibels, double floorDecibels);
-    static void transform(std::vector<std::complex<double>> &values);
 
     mutable std::mutex m_mutex;
     AnalyzerSettings m_settings;
