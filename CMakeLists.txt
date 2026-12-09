@@ -23,6 +23,13 @@ set(PW_SPECTRUM_WARNINGS -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 
 add_subdirectory(src)
 
+if(PW_SPECTRUM_BUILD_QML)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Qml)
+    qt_standard_project_setup(REQUIRES 6.5)
+    set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml)
+    add_subdirectory(qml)
+endif()
+
 if(PW_SPECTRUM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

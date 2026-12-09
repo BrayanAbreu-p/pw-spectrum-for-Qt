@@ -1,0 +1,286 @@
+#include "QmlAudioSpectrum.h"
+
+#include <algorithm>
+
+QmlAudioSpectrum::QmlAudioSpectrum(QObject *parent)
+    : QObject(parent)
+    , m_analyzer(m_settings)
+{
+    m_timer.setInterval(16);
+    m_timer.setTimerType(Qt::PreciseTimer);
+    connect(&m_timer, &QTimer::timeout, this, &QmlAudioSpectrum::tick);
+    m_bands.fill(0.0, m_settings.bandCount);
+}
+
+QmlAudioSpectrum::~QmlAudioSpectrum()
+{
+    m_timer.stop();
+    m_capture.reset();
+}
+
+bool QmlAudioSpectrum::active() const
+{
+    return m_active;
+}
+
+void QmlAudioSpectrum::setActive(bool active)
+{
+    if (m_active == active)
+        return;
+    m_active = active;
+    if (m_completed) {
+        if (active)
+            startCapture();
+        else
+            stopCapture();
+    }
+    emit activeChanged();
+}
+
+bool QmlAudioSpectrum::running() const
+{
+    return m_running;
+}
+
+QString QmlAudioSpectrum::target() const
+{
+    return m_target;
+}
+
+void QmlAudioSpectrum::setTarget(const QString &target)
+{
+    if (m_target == target)
+        return;
+    m_target = target;
+    restartIfRunning();
+    emit targetChanged();
+}
+
+bool QmlAudioSpectrum::captureOutput() const
+{
+    return m_captureOutput;
+}
+
+void QmlAudioSpectrum::setCaptureOutput(bool captureOutput)
+{
+    if (m_captureOutput == captureOutput)
+        return;
+    m_captureOutput = captureOutput;
+    restartIfRunning();
+    emit captureOutputChanged();
+}
+
+int QmlAudioSpectrum::interval() const
+{
+    return m_timer.interval();
+}
+
+void QmlAudioSpectrum::setInterval(int interval)
+{
+    interval = std::max(1, interval);
+    if (m_timer.interval() == interval)
+        return;
+    m_timer.setInterval(interval);
+    emit intervalChanged();
+}
+
+int QmlAudioSpectrum::bandCount() const
+{
+    return m_analyzer.settings().bandCount;
+}
+
+void QmlAudioSpectrum::setBandCount(int bandCount)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.bandCount = bandCount;
+    applySettings(settings);
+}
+
+int QmlAudioSpectrum::windowSize() const
+{
+    return m_analyzer.settings().windowSize;
+}
+
+void QmlAudioSpectrum::setWindowSize(int windowSize)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.windowSize = windowSize;
+    applySettings(settings);
+}
+
+qreal QmlAudioSpectrum::lowestFrequency() const
+{
+    return m_analyzer.settings().lowestFrequency;
+}
+
+void QmlAudioSpectrum::setLowestFrequency(qreal frequency)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.lowestFrequency = frequency;
+    applySettings(settings);
+}
+
+qreal QmlAudioSpectrum::highestFrequency() const
+{
+    return m_analyzer.settings().highestFrequency;
+}
+
+void QmlAudioSpectrum::setHighestFrequency(qreal frequency)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.highestFrequency = frequency;
+    applySettings(settings);
+}
+
+qreal QmlAudioSpectrum::attack() const
+{
+    return m_analyzer.settings().attack;
+}
+
+void QmlAudioSpectrum::setAttack(qreal attack)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.attack = attack;
+    applySettings(settings);
+}
+
+qreal QmlAudioSpectrum::release() const
+{
+    return m_analyzer.settings().release;
+}
+
+void QmlAudioSpectrum::setRelease(qreal release)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.release = release;
+    applySettings(settings);
+}
+
+bool QmlAudioSpectrum::autoGain() const
+{
+    return m_settings.autoGain;
+}
+
+void QmlAudioSpectrum::setAutoGain(bool autoGain)
+{
+    pwspectrum::AnalyzerSettings settings = m_settings;
+    settings.autoGain = autoGain;
+    applySettings(settings);
+}
+
+qreal QmlAudioSpectrum::level() const
+{
+    return m_spectrum.level;
+}
+
+qreal QmlAudioSpectrum::bass() const
+{
+    return m_spectrum.bass;
+}
+
+qreal QmlAudioSpectrum::mid() const
+{
+    return m_spectrum.mid;
+}
+
+qreal QmlAudioSpectrum::treble() const
+{
+    return m_spectrum.treble;
+}
+
+QList<qreal> QmlAudioSpectrum::bands() const
+{
+    return m_bands;
+}
+
+void QmlAudioSpectrum::classBegin()
+{
+    m_completed = false;
+}
+
+void QmlAudioSpectrum::componentComplete()
+{
+    m_completed = true;
+    if (m_active)
+        startCapture();
+}
+
+void QmlAudioSpectrum::applySettings(const pwspectrum::AnalyzerSettings &settings)
+{
+    const pwspectrum::AnalyzerSettings before = m_analyzer.settings();
+    m_settings = settings;
+    m_analyzer.setSettings(settings);
+    const pwspectrum::AnalyzerSettings after = m_analyzer.settings();
+    const bool changed = before.bandCount != after.bandCount || before.windowSize != after.windowSize
+        || before.lowestFrequency != after.lowestFrequency || before.highestFrequency != after.highestFrequency
+        || before.attack != after.attack || before.release != after.release || before.autoGain != after.autoGain;
+    resetSpectrum();
+    if (changed)
+        emit settingsChanged();
+}
+
+void QmlAudioSpectrum::restartIfRunning()
+{
+    if (!m_capture)
+        return;
+    stopCapture();
+    startCapture();
+}
+
+void QmlAudioSpectrum::startCapture()
+{
+    if (m_capture)
+        return;
+
+    pwspectrum::CaptureOptions options;
+    options.target = m_target.toStdString();
+    options.captureSink = m_captureOutput;
+    m_capture = std::make_unique<pwspectrum::PipeWireCapture>(
+        [this](std::span<const float> mono, std::uint32_t sampleRate) { m_analyzer.addSamples(mono, sampleRate); },
+        options);
+    if (!m_capture->start()) {
+        qWarning("PwSpectrum: could not connect to PipeWire.");
+        m_capture.reset();
+        updateRunning();
+        return;
+    }
+    m_timer.start();
+    updateRunning();
+}
+
+void QmlAudioSpectrum::stopCapture()
+{
+    m_timer.stop();
+    m_capture.reset();
+    m_analyzer.clear();
+    resetSpectrum();
+    updateRunning();
+}
+
+void QmlAudioSpectrum::tick()
+{
+    updateRunning();
+    if (!m_running)
+        return;
+
+    m_spectrum = m_analyzer.analyze();
+    m_bands.resize(static_cast<qsizetype>(m_spectrum.bands.size()));
+    std::copy(m_spectrum.bands.cbegin(), m_spectrum.bands.cend(), m_bands.begin());
+    emit spectrumChanged();
+}
+
+void QmlAudioSpectrum::resetSpectrum()
+{
+    m_spectrum = {};
+    m_bands.fill(0.0, m_analyzer.settings().bandCount);
+    emit spectrumChanged();
+}
+
+void QmlAudioSpectrum::updateRunning()
+{
+    const bool running = m_capture && m_capture->running();
+    if (m_running == running)
+        return;
+    m_running = running;
+    emit runningChanged();
+}
