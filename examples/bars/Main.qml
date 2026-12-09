@@ -18,6 +18,11 @@ Window {
         active: true
         bandCount: 32
         windowSize: 4096
+
+        onBeat: (strength) => {
+            pulse.opacity = 0.4 + 0.6 * strength
+            fade.restart()
+        }
     }
 
     Row {
@@ -141,6 +146,40 @@ Window {
                     }
                 }
             }
+        }
+    }
+
+    Row {
+        anchors {
+            top: parent.top
+            right: parent.right
+            margins: 24
+        }
+        spacing: 8
+
+        Rectangle {
+            id: pulse
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: 10
+            height: 10
+            radius: 5
+            color: "#f472b6"
+            opacity: 0
+
+            NumberAnimation on opacity {
+                id: fade
+
+                to: 0
+                duration: 250
+                running: false
+            }
+        }
+
+        Text {
+            text: spectrum.bpm > 0 ? Math.round(spectrum.bpm) + " BPM" : "-- BPM"
+            color: "#94a3b8"
+            font.pixelSize: 13
         }
     }
 
