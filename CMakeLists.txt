@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(PwSpectrum
+    VERSION 0.1.0
+    DESCRIPTION "PipeWire audio spectrum for Qt and QML"
+    HOMEPAGE_URL "https://github.com/BrayanAbreu-p/pw-spectrum-for-Qt"
+    LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(PW_SPECTRUM_BUILD_QML "Build the PwSpectrum QML module (needs Qt 6.5 or newer)" ON)
+option(PW_SPECTRUM_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(PW_SPECTRUM_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+
+include(GNUInstallDirs)
+
+set(PW_SPECTRUM_WARNINGS -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+
+add_subdirectory(src)
