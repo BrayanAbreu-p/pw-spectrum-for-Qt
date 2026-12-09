@@ -12,6 +12,7 @@ endfunction()
 pw_spectrum_add_test(tst_analyzersettings PwSpectrum::PwSpectrum)
 pw_spectrum_add_test(tst_analyzer PwSpectrum::PwSpectrum)
 pw_spectrum_add_test(tst_levelmeter PwSpectrum::PwSpectrum)
+pw_spectrum_add_test(tst_beatdetector PwSpectrum::PwSpectrum)
 
 if(PW_SPECTRUM_BUILD_QML)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Qml)
