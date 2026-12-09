@@ -3,7 +3,7 @@
 Real-time audio spectrum from [PipeWire](https://pipewire.org), ready to use from QML or C++.
 
 Drop an `AudioSpectrum` into your QML scene, set `active: true`, and bind your visuals to
-`bands`, `level`, `bass`, `mid` and `treble`. Useful for music visualizers, animated wallpapers,
+`bands`, `level`, `bass`, `mid`, `treble`, the stereo meters or the waveform. Useful for music visualizers, animated wallpapers,
 Plasma widgets, status bars and anything else that should move with the sound.
 
 ![Spectrum bars example](docs/bars.png)
@@ -14,6 +14,7 @@ Plasma widgets, status bars and anything else that should move with the sound.
 - Logarithmic frequency bands, with an adjustable number of bands and frequency range.
 - Automatic gain, so quiet music still fills the bars, with optional fixed scaling.
 - Smooth attack and release, plus ready-made `bass`, `mid`, `treble` and overall `level` values.
+- Left and right meters with peak hold, and a waveform of the latest audio ready to draw.
 - Small C++ core with no Qt dependency, and a QML module on top.
 - Audio is processed in memory only: nothing is recorded or stored.
 
@@ -21,7 +22,7 @@ Plasma widgets, status bars and anything else that should move with the sound.
 
 - Linux with PipeWire 0.3.64 or newer
 - CMake 3.21 or newer and a C++20 compiler
-- Qt 6.5 or newer (Qt Qml) for the QML module, plus Qt Quick for the example
+- Qt 6.5 or newer (Qt Qml) for the QML module, plus Qt Quick and Qt Quick Shapes for the example
 
 On Arch Linux:
 
@@ -105,6 +106,10 @@ If the module is not installed in one of Qt's import paths, add its folder with
 | `bands` | list&lt;real&gt;, read-only | | One value per band, from 0 to 1 |
 | `level` | real, read-only | | Overall loudness, from 0 to 1 |
 | `bass`, `mid`, `treble` | real, read-only | | Loudest band below 160 Hz, between, and above 2 kHz |
+| `leftLevel`, `rightLevel` | real, read-only | | Loudness of each channel, from 0 to 1 (mono feeds both) |
+| `leftPeak`, `rightPeak` | real, read-only | | Recent peak of each channel; holds for a second, then falls |
+| `waveformPoints` | int | `256` | Number of points in `waveform` (2 to 2048) |
+| `waveform` | list&lt;real&gt;, read-only | | The last ~40 ms of audio, from -1 to 1, mixed to mono |
 
 All values update together and emit `spectrumChanged()`.
 
@@ -124,22 +129,31 @@ target_link_libraries(my_app PRIVATE PwSpectrum::PwSpectrum)
 #include <pwspectrum/Analyzer.h>
 #include <pwspectrum/PipeWireCapture.h>
 
+#include <pwspectrum/LevelMeter.h>
+
 pwspectrum::Analyzer analyzer;
-pwspectrum::PipeWireCapture capture([&](std::span<const float> mono, std::uint32_t sampleRate) {
-    analyzer.addSamples(mono, sampleRate);
-});
+pwspectrum::LevelMeter meter;
+pwspectrum::PipeWireCapture capture(
+    [&](std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate) {
+        analyzer.addInterleaved(frames, channels, sampleRate);
+        meter.addInterleaved(frames, channels);
+    });
 capture.start();
 
 pwspectrum::Spectrum spectrum = analyzer.analyze();
+pwspectrum::MeterReading levels = meter.read(secondsSinceLastRead);
 ```
 
-The capture callback runs on PipeWire's real-time thread. `Analyzer::addSamples()` and
-`setSampleRate()` are safe to call from there. Call `analyze()`, `setSettings()` and `clear()`
-from a single thread of your own, for example a timer on the GUI thread.
+The capture callback receives interleaved float frames exactly as PipeWire delivers them, and
+runs on PipeWire's real-time thread. The `add...()` methods and `Analyzer::setSampleRate()` are
+safe to call from there. Call `analyze()`, `read()`, `setSettings()` and `clear()` from a single
+thread of your own, for example a timer on the GUI thread.
 
 ## How it works
 
-PipeWire delivers 32-bit float audio, which is mixed down to mono and stored in a ring buffer.
+PipeWire delivers 32-bit float audio. For the spectrum it is mixed down to mono and stored in a
+ring buffer. The level meter keeps the left and right channels apart and measures RMS loudness
+and peaks in decibels.
 Each update applies a Hann window and an FFT, groups the bins into logarithmic bands,
 converts each band to decibels with a gentle tilt toward high frequencies, scales to 0 to 1
 and smooths the result over time.
