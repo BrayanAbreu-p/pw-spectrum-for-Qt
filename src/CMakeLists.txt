@@ -2,6 +2,9 @@ add_library(pwspectrum
     ../include/pwspectrum/Analyzer.h Analyzer.cpp
     ../include/pwspectrum/AnalyzerSettings.h AnalyzerSettings.cpp
     ../include/pwspectrum/CaptureOptions.h
+    ../include/pwspectrum/LevelMeter.h LevelMeter.cpp
+    ../include/pwspectrum/MeterReading.h
+    ../include/pwspectrum/MeterSettings.h MeterSettings.cpp
     ../include/pwspectrum/PipeWireCapture.h PipeWireCapture.cpp
     ../include/pwspectrum/Spectrum.h)
 add_library(PwSpectrum::PwSpectrum ALIAS pwspectrum)
