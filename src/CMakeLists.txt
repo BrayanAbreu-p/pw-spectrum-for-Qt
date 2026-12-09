@@ -1,4 +1,5 @@
 add_library(pwspectrum
+    ../include/pwspectrum/Analyzer.h Analyzer.cpp
     ../include/pwspectrum/AnalyzerSettings.h AnalyzerSettings.cpp
     ../include/pwspectrum/Spectrum.h)
 add_library(PwSpectrum::PwSpectrum ALIAS pwspectrum)
