@@ -10,6 +10,7 @@ QmlAudioSpectrum::QmlAudioSpectrum(QObject *parent)
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &QmlAudioSpectrum::tick);
     m_bands.fill(0.0, m_settings.bandCount);
+    m_waveform.fill(0.0, m_meter.settings().waveformPoints);
 }
 
 QmlAudioSpectrum::~QmlAudioSpectrum()
@@ -193,6 +194,47 @@ QList<qreal> QmlAudioSpectrum::bands() const
     return m_bands;
 }
 
+int QmlAudioSpectrum::waveformPoints() const
+{
+    return m_meter.settings().waveformPoints;
+}
+
+void QmlAudioSpectrum::setWaveformPoints(int points)
+{
+    pwspectrum::MeterSettings settings = m_meter.settings();
+    const int before = settings.waveformPoints;
+    settings.waveformPoints = points;
+    m_meter.setSettings(settings);
+    resetSpectrum();
+    if (m_meter.settings().waveformPoints != before)
+        emit waveformPointsChanged();
+}
+
+qreal QmlAudioSpectrum::leftLevel() const
+{
+    return m_reading.left;
+}
+
+qreal QmlAudioSpectrum::rightLevel() const
+{
+    return m_reading.right;
+}
+
+qreal QmlAudioSpectrum::leftPeak() const
+{
+    return m_reading.leftPeak;
+}
+
+qreal QmlAudioSpectrum::rightPeak() const
+{
+    return m_reading.rightPeak;
+}
+
+QList<qreal> QmlAudioSpectrum::waveform() const
+{
+    return m_waveform;
+}
+
 void QmlAudioSpectrum::classBegin()
 {
     m_completed = false;
@@ -238,6 +280,7 @@ void QmlAudioSpectrum::startCapture()
     m_capture = std::make_unique<pwspectrum::PipeWireCapture>(
         [this](std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate) {
             m_analyzer.addInterleaved(frames, channels, sampleRate);
+            m_meter.addInterleaved(frames, channels);
         },
         options);
     if (!m_capture->start()) {
@@ -246,6 +289,7 @@ void QmlAudioSpectrum::startCapture()
         updateRunning();
         return;
     }
+    m_clock.start();
     m_timer.start();
     updateRunning();
 }
@@ -255,6 +299,7 @@ void QmlAudioSpectrum::stopCapture()
     m_timer.stop();
     m_capture.reset();
     m_analyzer.clear();
+    m_meter.clear();
     resetSpectrum();
     updateRunning();
 }
@@ -268,6 +313,11 @@ void QmlAudioSpectrum::tick()
     m_spectrum = m_analyzer.analyze();
     m_bands.resize(static_cast<qsizetype>(m_spectrum.bands.size()));
     std::copy(m_spectrum.bands.cbegin(), m_spectrum.bands.cend(), m_bands.begin());
+
+    const double elapsedSeconds = static_cast<double>(m_clock.restart()) / 1000.0;
+    m_reading = m_meter.read(elapsedSeconds);
+    m_waveform.resize(static_cast<qsizetype>(m_reading.waveform.size()));
+    std::copy(m_reading.waveform.cbegin(), m_reading.waveform.cend(), m_waveform.begin());
     emit spectrumChanged();
 }
 
@@ -275,6 +325,8 @@ void QmlAudioSpectrum::resetSpectrum()
 {
     m_spectrum = {};
     m_bands.fill(0.0, m_analyzer.settings().bandCount);
+    m_reading = {};
+    m_waveform.fill(0.0, m_meter.settings().waveformPoints);
     emit spectrumChanged();
 }
 

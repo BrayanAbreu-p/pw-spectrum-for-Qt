@@ -1,8 +1,10 @@
 #pragma once
 
 #include "pwspectrum/Analyzer.h"
+#include "pwspectrum/LevelMeter.h"
 #include "pwspectrum/PipeWireCapture.h"
 
+#include <QElapsedTimer>
 #include <QList>
 #include <QObject>
 #include <QQmlParserStatus>
@@ -34,6 +36,12 @@ class QmlAudioSpectrum : public QObject, public QQmlParserStatus
     Q_PROPERTY(qreal mid READ mid NOTIFY spectrumChanged FINAL)
     Q_PROPERTY(qreal treble READ treble NOTIFY spectrumChanged FINAL)
     Q_PROPERTY(QList<qreal> bands READ bands NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(int waveformPoints READ waveformPoints WRITE setWaveformPoints NOTIFY waveformPointsChanged FINAL)
+    Q_PROPERTY(qreal leftLevel READ leftLevel NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(qreal rightLevel READ rightLevel NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(qreal leftPeak READ leftPeak NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(qreal rightPeak READ rightPeak NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(QList<qreal> waveform READ waveform NOTIFY spectrumChanged FINAL)
 
 public:
     explicit QmlAudioSpectrum(QObject *parent = nullptr);
@@ -70,6 +78,13 @@ public:
     qreal mid() const;
     qreal treble() const;
     QList<qreal> bands() const;
+    int waveformPoints() const;
+    void setWaveformPoints(int points);
+    qreal leftLevel() const;
+    qreal rightLevel() const;
+    qreal leftPeak() const;
+    qreal rightPeak() const;
+    QList<qreal> waveform() const;
 
     void classBegin() override;
     void componentComplete() override;
@@ -81,6 +96,7 @@ signals:
     void captureOutputChanged();
     void intervalChanged();
     void settingsChanged();
+    void waveformPointsChanged();
     void spectrumChanged();
 
 private:
@@ -99,8 +115,12 @@ private:
     bool m_captureOutput = true;
     pwspectrum::AnalyzerSettings m_settings;
     pwspectrum::Analyzer m_analyzer;
+    pwspectrum::LevelMeter m_meter;
     std::unique_ptr<pwspectrum::PipeWireCapture> m_capture;
     QTimer m_timer;
+    QElapsedTimer m_clock;
     pwspectrum::Spectrum m_spectrum;
     QList<qreal> m_bands;
+    pwspectrum::MeterReading m_reading;
+    QList<qreal> m_waveform;
 };

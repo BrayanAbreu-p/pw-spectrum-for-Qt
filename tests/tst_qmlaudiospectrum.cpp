@@ -38,6 +38,18 @@ private slots:
         QCOMPARE(spectrum->property("captureOutput").toBool(), true);
         QCOMPARE(spectrum->property("bands").value<QList<qreal>>().size(), 16);
         QCOMPARE(spectrum->property("level").toReal(), 0.0);
+        QCOMPARE(spectrum->property("waveformPoints").toInt(), 256);
+        QCOMPARE(spectrum->property("waveform").value<QList<qreal>>().size(), 256);
+        QCOMPARE(spectrum->property("leftLevel").toReal(), 0.0);
+        QCOMPARE(spectrum->property("rightPeak").toReal(), 0.0);
+    }
+
+    void waveformPointsResizesWaveform()
+    {
+        const auto spectrum = create("waveformPoints: 64");
+        QVERIFY(spectrum);
+        QCOMPARE(spectrum->property("waveformPoints").toInt(), 64);
+        QCOMPARE(spectrum->property("waveform").value<QList<qreal>>().size(), 64);
     }
 
     void bandCountResizesBands()
