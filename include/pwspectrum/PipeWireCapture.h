@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <functional>
 #include <span>
-#include <vector>
 
 struct pw_thread_loop;
 struct pw_stream;
@@ -25,7 +24,8 @@ public:
         Failed,
     };
 
-    using SampleCallback = std::function<void(std::span<const float> mono, std::uint32_t sampleRate)>;
+    using SampleCallback =
+        std::function<void(std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate)>;
 
     explicit PipeWireCapture(SampleCallback callback, CaptureOptions options = {});
     ~PipeWireCapture();
@@ -49,7 +49,6 @@ private:
     std::atomic<State> m_state = State::Stopped;
     std::atomic<std::uint32_t> m_channels = 0;
     std::atomic<std::uint32_t> m_rate = 0;
-    std::vector<float> m_mono;
 };
 
 }

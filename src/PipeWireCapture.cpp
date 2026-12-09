@@ -10,8 +10,6 @@ namespace pwspectrum {
 
 namespace {
 
-constexpr std::size_t ReservedFrames = 8192;
-
 void initializePipeWire()
 {
     static std::once_flag once;
@@ -73,18 +71,10 @@ struct CaptureEvents
                 const std::uint32_t channels = negotiatedChannels > 0 ? negotiatedChannels : capture->m_options.preferredChannels;
                 const std::size_t frames = available / (sizeof(float) * channels);
                 const auto *samples = static_cast<const float *>(SPA_PTROFF(chunk.data, chunk.chunk->offset, void));
-
-                capture->m_mono.resize(frames);
-                for (std::size_t frame = 0; frame < frames; ++frame) {
-                    float sum = 0.0f;
-                    for (std::uint32_t channel = 0; channel < channels; ++channel)
-                        sum += samples[frame * channels + channel];
-                    capture->m_mono[frame] = sum / static_cast<float>(channels);
-                }
                 const std::uint32_t negotiatedRate = capture->m_rate.load();
                 const std::uint32_t rate = negotiatedRate > 0 ? negotiatedRate : capture->m_options.preferredRate;
                 if (frames > 0)
-                    capture->m_callback(std::span<const float>(capture->m_mono.data(), frames), rate);
+                    capture->m_callback(std::span<const float>(samples, frames * channels), channels, rate);
             }
         }
 
@@ -112,7 +102,6 @@ PipeWireCapture::PipeWireCapture(SampleCallback callback, CaptureOptions options
     m_options.preferredChannels = std::max<std::uint32_t>(1, m_options.preferredChannels);
     if (m_options.preferredRate == 0)
         m_options.preferredRate = 48000;
-    m_mono.reserve(ReservedFrames);
 }
 
 PipeWireCapture::~PipeWireCapture()

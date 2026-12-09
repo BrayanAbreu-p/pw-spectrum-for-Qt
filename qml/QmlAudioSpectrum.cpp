@@ -236,7 +236,9 @@ void QmlAudioSpectrum::startCapture()
     options.target = m_target.toStdString();
     options.captureSink = m_captureOutput;
     m_capture = std::make_unique<pwspectrum::PipeWireCapture>(
-        [this](std::span<const float> mono, std::uint32_t sampleRate) { m_analyzer.addSamples(mono, sampleRate); },
+        [this](std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate) {
+            m_analyzer.addInterleaved(frames, channels, sampleRate);
+        },
         options);
     if (!m_capture->start()) {
         qWarning("PwSpectrum: could not connect to PipeWire.");
