@@ -235,6 +235,31 @@ QList<qreal> QmlAudioSpectrum::waveform() const
     return m_waveform;
 }
 
+qreal QmlAudioSpectrum::beatSensitivity() const
+{
+    return m_beats.settings().sensitivity;
+}
+
+void QmlAudioSpectrum::setBeatSensitivity(qreal sensitivity)
+{
+    pwspectrum::BeatSettings settings = m_beats.settings();
+    const double before = settings.sensitivity;
+    settings.sensitivity = sensitivity;
+    m_beats.setSettings(settings);
+    if (m_beats.settings().sensitivity != before)
+        emit beatSensitivityChanged();
+}
+
+qreal QmlAudioSpectrum::bpm() const
+{
+    return m_bpm;
+}
+
+qreal QmlAudioSpectrum::tempoConfidence() const
+{
+    return m_tempoConfidence;
+}
+
 void QmlAudioSpectrum::classBegin()
 {
     m_completed = false;
@@ -281,6 +306,7 @@ void QmlAudioSpectrum::startCapture()
         [this](std::span<const float> frames, std::uint32_t channels, std::uint32_t sampleRate) {
             m_analyzer.addInterleaved(frames, channels, sampleRate);
             m_meter.addInterleaved(frames, channels);
+            m_beats.addInterleaved(frames, channels, sampleRate);
         },
         options);
     if (!m_capture->start()) {
@@ -300,7 +326,9 @@ void QmlAudioSpectrum::stopCapture()
     m_capture.reset();
     m_analyzer.clear();
     m_meter.clear();
+    m_beats.clear();
     resetSpectrum();
+    setTempo(0.0, 0.0);
     updateRunning();
 }
 
@@ -319,6 +347,11 @@ void QmlAudioSpectrum::tick()
     m_waveform.resize(static_cast<qsizetype>(m_reading.waveform.size()));
     std::copy(m_reading.waveform.cbegin(), m_reading.waveform.cend(), m_waveform.begin());
     emit spectrumChanged();
+
+    const pwspectrum::BeatReading beats = m_beats.update();
+    setTempo(beats.bpm, beats.confidence);
+    for (const pwspectrum::BeatEvent &event : beats.beats)
+        emit beat(event.strength);
 }
 
 void QmlAudioSpectrum::resetSpectrum()
@@ -328,6 +361,15 @@ void QmlAudioSpectrum::resetSpectrum()
     m_reading = {};
     m_waveform.fill(0.0, m_meter.settings().waveformPoints);
     emit spectrumChanged();
+}
+
+void QmlAudioSpectrum::setTempo(qreal bpm, qreal confidence)
+{
+    if (qFuzzyCompare(m_bpm + 1.0, bpm + 1.0) && qFuzzyCompare(m_tempoConfidence + 1.0, confidence + 1.0))
+        return;
+    m_bpm = bpm;
+    m_tempoConfidence = confidence;
+    emit tempoChanged();
 }
 
 void QmlAudioSpectrum::updateRunning()

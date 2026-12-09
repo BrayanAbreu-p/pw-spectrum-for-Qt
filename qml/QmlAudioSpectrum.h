@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pwspectrum/Analyzer.h"
+#include "pwspectrum/BeatDetector.h"
 #include "pwspectrum/LevelMeter.h"
 #include "pwspectrum/PipeWireCapture.h"
 
@@ -42,6 +43,9 @@ class QmlAudioSpectrum : public QObject, public QQmlParserStatus
     Q_PROPERTY(qreal leftPeak READ leftPeak NOTIFY spectrumChanged FINAL)
     Q_PROPERTY(qreal rightPeak READ rightPeak NOTIFY spectrumChanged FINAL)
     Q_PROPERTY(QList<qreal> waveform READ waveform NOTIFY spectrumChanged FINAL)
+    Q_PROPERTY(qreal beatSensitivity READ beatSensitivity WRITE setBeatSensitivity NOTIFY beatSensitivityChanged FINAL)
+    Q_PROPERTY(qreal bpm READ bpm NOTIFY tempoChanged FINAL)
+    Q_PROPERTY(qreal tempoConfidence READ tempoConfidence NOTIFY tempoChanged FINAL)
 
 public:
     explicit QmlAudioSpectrum(QObject *parent = nullptr);
@@ -85,6 +89,10 @@ public:
     qreal leftPeak() const;
     qreal rightPeak() const;
     QList<qreal> waveform() const;
+    qreal beatSensitivity() const;
+    void setBeatSensitivity(qreal sensitivity);
+    qreal bpm() const;
+    qreal tempoConfidence() const;
 
     void classBegin() override;
     void componentComplete() override;
@@ -98,6 +106,9 @@ signals:
     void settingsChanged();
     void waveformPointsChanged();
     void spectrumChanged();
+    void beatSensitivityChanged();
+    void tempoChanged();
+    void beat(qreal strength);
 
 private:
     void applySettings(const pwspectrum::AnalyzerSettings &settings);
@@ -107,6 +118,7 @@ private:
     void tick();
     void resetSpectrum();
     void updateRunning();
+    void setTempo(qreal bpm, qreal confidence);
 
     bool m_active = false;
     bool m_completed = true;
@@ -116,6 +128,7 @@ private:
     pwspectrum::AnalyzerSettings m_settings;
     pwspectrum::Analyzer m_analyzer;
     pwspectrum::LevelMeter m_meter;
+    pwspectrum::BeatDetector m_beats;
     std::unique_ptr<pwspectrum::PipeWireCapture> m_capture;
     QTimer m_timer;
     QElapsedTimer m_clock;
@@ -123,4 +136,6 @@ private:
     QList<qreal> m_bands;
     pwspectrum::MeterReading m_reading;
     QList<qreal> m_waveform;
+    qreal m_bpm = 0.0;
+    qreal m_tempoConfidence = 0.0;
 };

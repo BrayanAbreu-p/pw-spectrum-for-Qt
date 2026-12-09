@@ -42,6 +42,17 @@ private slots:
         QCOMPARE(spectrum->property("waveform").value<QList<qreal>>().size(), 256);
         QCOMPARE(spectrum->property("leftLevel").toReal(), 0.0);
         QCOMPARE(spectrum->property("rightPeak").toReal(), 0.0);
+        QCOMPARE(spectrum->property("bpm").toReal(), 0.0);
+        QCOMPARE(spectrum->property("tempoConfidence").toReal(), 0.0);
+        QCOMPARE(spectrum->property("beatSensitivity").toReal(), 1.5);
+    }
+
+    void beatSignalIsAvailable()
+    {
+        const auto spectrum = create("property int beats: 0\nbeatSensitivity: 2.5\nonBeat: (strength) => beats++");
+        QVERIFY(spectrum);
+        QCOMPARE(spectrum->property("beatSensitivity").toReal(), 2.5);
+        QCOMPARE(spectrum->property("beats").toInt(), 0);
     }
 
     void waveformPointsResizesWaveform()
